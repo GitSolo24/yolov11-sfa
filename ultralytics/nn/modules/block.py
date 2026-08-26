@@ -4,6 +4,8 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+#additions 
+import math 
 
 from ultralytics.utils.torch_utils import fuse_conv_and_bn
 
@@ -1106,3 +1108,74 @@ class SCDown(nn.Module):
     def forward(self, x):
         """Applies convolution and downsampling to the input tensor in the SCDown module."""
         return self.cv2(self.cv1(x))
+
+    #added SFA module 
+class SFA(nn.Module):
+
+    """
+
+    Spatial Fusion Attention (channel-preserving version for Ultralytics).
+    Input:  (B, C, H, W)
+    Output: (B, C, H, W)
+
+    """
+
+    def __init__(self, c1, groups=16, ks=7, gamma=2, b=1):
+
+        super().__init__()
+
+        if c1 % (groups * 2) != 0:
+            raise ValueError(
+                f"SFA requires c1 % (groups * 2) == 0, but got c1={c1}, groups={groups}"
+            )
+
+        self.c1 = c1
+        self.groups = groups
+        self.avg_pool = nn.AdaptiveAvgPool2d(1)
+        self.sigmoid = nn.Sigmoid()
+
+        # channel-attention branch kernel size
+        k = int(abs((math.log(c1, 2) + b) / gamma)) + 2
+        k = k if k % 2 == 1 else k + 1
+        pad1 = k // 2
+
+        # branch channels after reshape + split
+        branch_c = c1 // (groups * 2)
+        pad2 = ks // 2
+
+        # channel attention
+        self.conv1 = nn.Conv1d(1, 1, kernel_size=k, padding=pad1, bias=False)
+
+        # spatial attention
+        self.conv2 = nn.Conv1d(
+            branch_c,
+            branch_c,
+            kernel_size=ks,
+            padding=pad2,
+            groups=branch_c,
+            bias=False,
+        )
+
+    def forward(self, x):
+        b, c, h, w = x.shape
+        xg = x.reshape(b * self.groups, -1, h, w)   # (B*G, C/G, H, W)
+        x0, x1 = xg.chunk(2, dim=1)                 # split channels into 2 halves
+
+        # Channel attention branch
+        b0, c0, _, _ = x0.shape
+        y0 = self.avg_pool(x0).view(b0, 1, c0)
+        y0 = self.conv1(y0)
+        y0 = self.sigmoid(y0).view(b0, c0, 1, 1)
+        xn = x0 * y0
+
+        # Spatial attention branch
+        b1, c1, _, _ = x1.shape
+        xh = torch.mean(x1, dim=3, keepdim=True).view(b1, c1, h)  # along width
+        xw = torch.mean(x1, dim=2, keepdim=True).view(b1, c1, w)  # along height
+        ah = self.sigmoid(self.conv2(xh)).view(b1, c1, h, 1)
+        aw = self.sigmoid(self.conv2(xw)).view(b1, c1, 1, w)
+        xs = x1 * ah * aw
+        out = torch.cat([xn, xs], dim=1)
+        out = out.reshape(b, c, h, w)
+
+        return out

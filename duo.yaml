@@ -1,0 +1,10 @@
+path: /scratch/user/u.su127189/datasets/DUO
+train: images/train
+val: images/val
+
+#Classes 
+names:
+0: echinus
+1: holothurian
+2: scallop
+3: starfish

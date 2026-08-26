@@ -16,7 +16,7 @@ Example:
     os.system(f"onnxslim {f} {f} && open {f}")  # pip install onnxslim
     ```
 """
-
+#added SFA in this block
 from .block import (
     C1,
     C2,
@@ -56,6 +56,7 @@ from .block import (
     RepVGGDW,
     ResNetLayer,
     SCDown,
+    SFA,
 )
 from .conv import (
     CBAM,
@@ -86,6 +87,7 @@ from .transformer import (
     TransformerLayer,
 )
 
+#added SFA here 
 __all__ = (
     "Conv",
     "Conv2",
@@ -156,4 +158,5 @@ __all__ = (
     "C2fCIB",
     "Attention",
     "PSA",
+    "SFA",
 )

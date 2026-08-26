@@ -169,3 +169,19 @@ pnnx*
 
 # calibration image
 calibration_*.npy
+
+#ignore image files 
+# ============================
+# Research outputs
+# ============================
+experiments/
+runs/
+
+# Model weights
+*.pt
+*.pth
+
+# Generated visualizations
+*.png
+*.jpg
+*.jpeg
